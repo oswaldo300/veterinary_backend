@@ -6,13 +6,22 @@ import com.tecnm.veterinary.persistence.crud.ServicioCrudRepository;
 import com.tecnm.veterinary.persistence.entity.Servicio;
 import com.tecnm.veterinary.persistence.mapper.ClinicServiceMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
-import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Repository
 public class ServicioRepository implements ClinicServiceRepository {
+
+    // Domain (JSON) sort names -> JPA entity field names.
+    private static final Map<String, String> SORT = Map.of(
+            "id", "idServicio",
+            "name", "nombre",
+            "description", "descripcion",
+            "price", "precio");
 
     @Autowired
     private ServicioCrudRepository servicioCrudRepository;
@@ -21,8 +30,8 @@ public class ServicioRepository implements ClinicServiceRepository {
     private ClinicServiceMapper mapper;
 
     @Override
-    public List<ClinicService> getAll() {
-        return mapper.toClinicServices((List<Servicio>) servicioCrudRepository.findAll());
+    public Page<ClinicService> getAll(Pageable pageable) {
+        return servicioCrudRepository.findAll(PageableTranslator.translate(pageable, SORT)).map(mapper::toClinicService);
     }
 
     @Override

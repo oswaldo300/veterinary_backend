@@ -11,9 +11,11 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.is;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -89,6 +91,20 @@ class VeterinaryApiIntegrationTest {
                         .content("{\"name\": \"" + name + "\", \"description\": \"Test service\", "
                                 + "\"price\": " + price + "}"))
                 .andExpect(status().isCreated())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
+    }
+
+    private long createAppointment(String token, long petId, long vetId, long serviceId, String status) throws Exception {
+        MvcResult result = mockMvc.perform(post("/appointments")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"petId\": " + petId + ", \"veterinarianId\": " + vetId
+                                + ", \"dateTime\": \"2026-12-08T10:00:00\", \"reason\": \"Control\", "
+                                + "\"status\": \"" + status + "\", \"services\": ["
+                                + "{\"serviceId\": " + serviceId + ", \"quantity\": 1}]}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").exists())
                 .andReturn();
         return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
     }
@@ -200,7 +216,8 @@ class VeterinaryApiIntegrationTest {
         mockMvc.perform(get("/appointments/pet/" + petId)
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)));
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.totalElements").value(1));
     }
 
     @Test
@@ -500,7 +517,8 @@ class VeterinaryApiIntegrationTest {
         mockMvc.perform(get("/appointments/pet/" + petId)
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(0)));
+                .andExpect(jsonPath("$.content", hasSize(0)))
+                .andExpect(jsonPath("$.totalElements").value(0));
     }
 
     @Test
@@ -584,25 +602,123 @@ class VeterinaryApiIntegrationTest {
         String token = loginAsDemoOwner();
 
         // The seeder creates the demo owner, one veterinarian and 5 services.
+        // List endpoints now return a Spring Page: items live in "content".
         mockMvc.perform(get("/owners")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].id", hasItem("OWN-001")));
+                .andExpect(jsonPath("$.content[*].id", hasItem("OWN-001")));
 
         mockMvc.perform(get("/veterinarians")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].licenseNumber", hasItem("VET-1001")));
+                .andExpect(jsonPath("$.content[*].licenseNumber", hasItem("VET-1001")));
 
         mockMvc.perform(get("/services")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(5))))
-                .andExpect(jsonPath("$[*].name", hasItem("Vacunación")));
+                .andExpect(jsonPath("$.content", hasSize(greaterThanOrEqualTo(5))))
+                .andExpect(jsonPath("$.content[*].name", hasItem("Vacunación")));
 
         mockMvc.perform(get("/pets")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].name", hasItem("Firulais")));
+                .andExpect(jsonPath("$.content[*].name", hasItem("Firulais")));
+    }
+
+    @Test
+    void listEndpointsArePaginated() throws Exception {
+        String token = loginAsDemoOwner();
+
+        // Seeded services: 5, so two pages of 2 exist and page 1 differs.
+        mockMvc.perform(get("/services?page=0&size=2")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(2)))
+                .andExpect(jsonPath("$.totalElements", greaterThanOrEqualTo(5)))
+                .andExpect(jsonPath("$.size").value(2))
+                .andExpect(jsonPath("$.number").value(0))
+                .andExpect(jsonPath("$.totalPages", greaterThanOrEqualTo(3)));
+
+        mockMvc.perform(get("/services?page=1&size=2")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(2)))
+                .andExpect(jsonPath("$.number").value(1));
+
+        // Sorting: the most expensive seeded service is "Cirugía menor" (2500.0);
+        // no test creates a service above that price.
+        mockMvc.perform(get("/services?sort=price,desc&size=1")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].price").value(2500.0));
+
+        // Default page (no parameters): still a Page, with the demo owner in it.
+        mockMvc.perform(get("/owners")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].id", hasItem("OWN-001")))
+                .andExpect(jsonPath("$.totalElements", greaterThanOrEqualTo(1)));
+    }
+
+    @Test
+    void appointmentsByStatusFilter() throws Exception {
+        String token = loginAsDemoOwner();
+        createOwner(token, "OWN-STATUS");
+        long petId = createPet(token, "OWN-STATUS", "Kira");
+        long vetId = createVeterinarian(token, "VET-STATUS");
+        long serviceId = createService(token, "Servicio STATUS", 100.0);
+        long scheduledId = createAppointment(token, petId, vetId, serviceId, "SCHEDULED");
+        long completedId = createAppointment(token, petId, vetId, serviceId, "COMPLETED");
+
+        // Other tests also create appointments, so assert membership + that
+        // every returned row matches the filter, never an exact total.
+        mockMvc.perform(get("/appointments/status/SCHEDULED")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].status", everyItem(is("SCHEDULED"))))
+                .andExpect(jsonPath("$.content[*].id", hasItem((int) scheduledId)))
+                .andExpect(jsonPath("$.totalElements", greaterThanOrEqualTo(1)));
+
+        mockMvc.perform(get("/appointments/status/COMPLETED")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].status", everyItem(is("COMPLETED"))))
+                .andExpect(jsonPath("$.content[*].id", hasItem((int) completedId)));
+
+        // An unknown status is not an error: it returns an empty page.
+        mockMvc.perform(get("/appointments/status/CANCELLED")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(0)))
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void appointmentsByPetArePaginated() throws Exception {
+        String token = loginAsDemoOwner();
+        createOwner(token, "OWN-PETPAGE");
+        long petId = createPet(token, "OWN-PETPAGE", "Tango");
+        long vetId = createVeterinarian(token, "VET-PETPAGE");
+        long serviceId = createService(token, "Servicio PETPAGE", 100.0);
+        createAppointment(token, petId, vetId, serviceId, "SCHEDULED");
+
+        // Only this test books appointments for this pet: exactly 1 row.
+        mockMvc.perform(get("/appointments/pet/" + petId + "?page=0&size=1")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.number").value(0));
+
+        mockMvc.perform(get("/appointments/pet/" + petId + "?page=1&size=1")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(0)));
+
+        // The 404 for an unknown pet still works with pagination in place.
+        mockMvc.perform(get("/appointments/pet/999999")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound());
     }
 }

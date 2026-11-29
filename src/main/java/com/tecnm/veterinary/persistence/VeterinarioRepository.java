@@ -6,13 +6,23 @@ import com.tecnm.veterinary.persistence.crud.VeterinarioCrudRepository;
 import com.tecnm.veterinary.persistence.entity.Veterinario;
 import com.tecnm.veterinary.persistence.mapper.VeterinarianMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
-import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Repository
 public class VeterinarioRepository implements VeterinarianRepository {
+
+    // Domain (JSON) sort names -> JPA entity field names.
+    private static final Map<String, String> SORT = Map.of(
+            "id", "idVeterinario",
+            "firstName", "nombre",
+            "lastName", "apellidos",
+            "specialty", "especialidad",
+            "licenseNumber", "numeroLicencia");
 
     @Autowired
     private VeterinarioCrudRepository veterinarioCrudRepository;
@@ -21,8 +31,8 @@ public class VeterinarioRepository implements VeterinarianRepository {
     private VeterinarianMapper mapper;
 
     @Override
-    public List<Veterinarian> getAll() {
-        return mapper.toVeterinarians((List<Veterinario>) veterinarioCrudRepository.findAll());
+    public Page<Veterinarian> getAll(Pageable pageable) {
+        return veterinarioCrudRepository.findAll(PageableTranslator.translate(pageable, SORT)).map(mapper::toVeterinarian);
     }
 
     @Override

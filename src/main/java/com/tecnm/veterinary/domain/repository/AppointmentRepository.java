@@ -1,17 +1,20 @@
 package com.tecnm.veterinary.domain.repository;
 
 import com.tecnm.veterinary.domain.Appointment;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
-import java.util.List;
 import java.util.Optional;
 
 public interface AppointmentRepository {
 
-    List<Appointment> getAll();
+    Page<Appointment> getAll(Pageable pageable);
 
     Optional<Appointment> getAppointment(Long appointmentId);
 
-    List<Appointment> getByPet(Long petId);
+    Page<Appointment> getByPet(Long petId, Pageable pageable);
+
+    Page<Appointment> getByStatus(String status, Pageable pageable);
 
     Appointment save(Appointment appointment);
 

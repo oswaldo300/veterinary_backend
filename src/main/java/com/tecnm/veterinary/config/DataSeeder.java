@@ -10,6 +10,7 @@ import com.tecnm.veterinary.domain.repository.PetRepository;
 import com.tecnm.veterinary.domain.repository.VeterinarianRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,7 +42,8 @@ public class DataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        if (!ownerRepository.getAll().isEmpty()) {
+        // One row is enough to know the database is already seeded.
+        if (!ownerRepository.getAll(PageRequest.of(0, 1)).isEmpty()) {
             return;
         }
 

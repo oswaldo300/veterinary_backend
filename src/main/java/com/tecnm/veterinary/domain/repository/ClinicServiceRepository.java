@@ -1,13 +1,14 @@
 package com.tecnm.veterinary.domain.repository;
 
 import com.tecnm.veterinary.domain.ClinicService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
-import java.util.List;
 import java.util.Optional;
 
 public interface ClinicServiceRepository {
 
-    List<ClinicService> getAll();
+    Page<ClinicService> getAll(Pageable pageable);
 
     Optional<ClinicService> getService(Long serviceId);
 

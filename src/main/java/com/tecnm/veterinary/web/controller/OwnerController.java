@@ -10,7 +10,10 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -22,8 +25,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-
 @RestController
 @RequestMapping("/owners")
 @Tag(name = "Owners", description = "Manage pet owners (login identities)")
@@ -34,11 +35,11 @@ public class OwnerController {
     private OwnerService ownerService;
 
     @GetMapping("")
-    @Operation(summary = "Get all owners", description = "Return a list of all registered owners")
+    @Operation(summary = "Get all owners", description = "Return a page of registered owners. Use page, size and sort query parameters, e.g. ?page=0&size=10&sort=lastName,asc")
     @ApiResponse(responseCode = "200", description = "Owners retrieved successfully")
     @ApiResponse(responseCode = "401", description = "Missing or invalid JWT token")
-    public ResponseEntity<List<Owner>> getAll() {
-        return new ResponseEntity<>(ownerService.getAll(), HttpStatus.OK);
+    public ResponseEntity<Page<Owner>> getAll(@ParameterObject Pageable pageable) {
+        return new ResponseEntity<>(ownerService.getAll(pageable), HttpStatus.OK);
     }
 
     @GetMapping("/{id}")

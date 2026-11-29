@@ -10,6 +10,8 @@ import com.tecnm.veterinary.domain.repository.VeterinarianRepository;
 import com.tecnm.veterinary.web.dto.AppointmentRequest;
 import com.tecnm.veterinary.web.exception.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,8 +37,8 @@ public class AppointmentService {
     // Reads touch lazy associations (pet, veterinarian, details, service),
     // so they must run inside a transaction with open-in-view=false.
     @Transactional(readOnly = true)
-    public List<Appointment> getAll() {
-        return appointmentRepository.getAll();
+    public Page<Appointment> getAll(Pageable pageable) {
+        return appointmentRepository.getAll(pageable);
     }
 
     @Transactional(readOnly = true)
@@ -45,10 +47,15 @@ public class AppointmentService {
     }
 
     @Transactional(readOnly = true)
-    public List<Appointment> getByPet(Long petId) {
+    public Page<Appointment> getByPet(Long petId, Pageable pageable) {
         petRepository.getPet(petId)
                 .orElseThrow(() -> new ResourceNotFoundException("Pet not found: " + petId));
-        return appointmentRepository.getByPet(petId);
+        return appointmentRepository.getByPet(petId, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<Appointment> getByStatus(String status, Pageable pageable) {
+        return appointmentRepository.getByStatus(status, pageable);
     }
 
     // Master-detail in ONE transaction: the appointment and all its details

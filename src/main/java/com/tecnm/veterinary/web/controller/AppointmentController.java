@@ -11,7 +11,10 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -23,8 +26,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-
 @RestController
 @RequestMapping("/appointments")
 @Tag(name = "Appointments", description = "Manage medical appointments (master-detail: appointment + services)")
@@ -35,11 +36,11 @@ public class AppointmentController {
     private AppointmentService appointmentService;
 
     @GetMapping("")
-    @Operation(summary = "Get all appointments", description = "Return a list of all appointments with their service details")
+    @Operation(summary = "Get all appointments", description = "Return a page of appointments with their service details. Use page, size and sort query parameters, e.g. ?page=0&size=10&sort=dateTime,desc")
     @ApiResponse(responseCode = "200", description = "Appointments retrieved successfully")
     @ApiResponse(responseCode = "401", description = "Missing or invalid JWT token")
-    public ResponseEntity<List<Appointment>> getAll() {
-        return new ResponseEntity<>(appointmentService.getAll(), HttpStatus.OK);
+    public ResponseEntity<Page<Appointment>> getAll(@ParameterObject Pageable pageable) {
+        return new ResponseEntity<>(appointmentService.getAll(pageable), HttpStatus.OK);
     }
 
     @GetMapping("/{id}")
@@ -56,14 +57,26 @@ public class AppointmentController {
     }
 
     @GetMapping("/pet/{petId}")
-    @Operation(summary = "Get appointments by pet", description = "Return all appointments of a specific pet")
+    @Operation(summary = "Get appointments by pet", description = "Return a page of the appointments of a specific pet")
     @ApiResponse(responseCode = "200", description = "Appointments found for the pet")
     @ApiResponse(responseCode = "401", description = "Missing or invalid JWT token")
     @ApiResponse(responseCode = "404", description = "Pet not found")
-    public ResponseEntity<List<Appointment>> getByPet(
+    public ResponseEntity<Page<Appointment>> getByPet(
             @Parameter(description = "Id of the pet", example = "1", required = true)
-            @PathVariable("petId") Long petId) {
-        return new ResponseEntity<>(appointmentService.getByPet(petId), HttpStatus.OK);
+            @PathVariable("petId") Long petId,
+            @ParameterObject Pageable pageable) {
+        return new ResponseEntity<>(appointmentService.getByPet(petId, pageable), HttpStatus.OK);
+    }
+
+    @GetMapping("/status/{status}")
+    @Operation(summary = "Get appointments by status", description = "Return a page of the appointments with a given status (for example SCHEDULED, COMPLETED or CANCELLED). An unknown status returns an empty page.")
+    @ApiResponse(responseCode = "200", description = "Appointments found for the status")
+    @ApiResponse(responseCode = "401", description = "Missing or invalid JWT token")
+    public ResponseEntity<Page<Appointment>> getByStatus(
+            @Parameter(description = "Status of the appointments to retrieve", example = "SCHEDULED", required = true)
+            @PathVariable("status") String status,
+            @ParameterObject Pageable pageable) {
+        return new ResponseEntity<>(appointmentService.getByStatus(status, pageable), HttpStatus.OK);
     }
 
     @PostMapping("")

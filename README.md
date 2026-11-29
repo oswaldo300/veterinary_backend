@@ -61,9 +61,6 @@ Run this exact sequence on the defense machine before presenting:
    ```bash
    ./gradlew bootRun
    ```
-   If `./gradlew` fails because `gradle-wrapper.jar` is missing, run with
-   IntelliJ's bundled Gradle instead, or place the wrapper jar in
-   `gradle/wrapper/` first.
 5. Open Swagger UI: http://localhost:8080/swagger-ui.html
 6. Log in (`POST /auth/login`) with the demo owner:
    ```json
@@ -99,32 +96,43 @@ Run this exact sequence on the defense machine before presenting:
 | Method | Endpoint | Description | Auth |
 |--------|----------|-------------|------|
 | POST | /auth/login | Login, returns JWT | Public |
-| GET | /owners | List all owners | Bearer |
+| GET | /owners | List all owners (paged) | Bearer |
 | GET | /owners/{id} | Get owner by id | Bearer |
 | POST | /owners | Create owner (201) | Bearer |
 | PUT | /owners/{id} | Update owner | Bearer |
 | DELETE | /owners/{id} | Delete owner (204; 409 if it has pets) | Bearer |
-| GET | /pets | List all pets | Bearer |
+| GET | /pets | List all pets (paged) | Bearer |
 | GET | /pets/{id} | Get pet by id | Bearer |
 | POST | /pets | Create pet (201) | Bearer |
 | PUT | /pets/{id} | Update pet | Bearer |
 | DELETE | /pets/{id} | Delete pet (204; 409 if it has appointments) | Bearer |
-| GET | /veterinarians | List all veterinarians | Bearer |
+| GET | /veterinarians | List all veterinarians (paged) | Bearer |
 | GET | /veterinarians/{id} | Get veterinarian by id | Bearer |
 | POST | /veterinarians | Create veterinarian (201) | Bearer |
 | PUT | /veterinarians/{id} | Update veterinarian | Bearer |
 | DELETE | /veterinarians/{id} | Delete veterinarian (204; 409 if it has appointments) | Bearer |
-| GET | /services | List all services | Bearer |
+| GET | /services | List all services (paged) | Bearer |
 | GET | /services/{id} | Get service by id | Bearer |
 | POST | /services | Create service (201) | Bearer |
 | PUT | /services/{id} | Update service | Bearer |
 | DELETE | /services/{id} | Delete service (204; 409 if used in an appointment) | Bearer |
-| GET | /appointments | List all appointments | Bearer |
+| GET | /appointments | List all appointments (paged) | Bearer |
 | GET | /appointments/{id} | Get appointment by id (with details) | Bearer |
-| GET | /appointments/pet/{petId} | List appointments of a pet | Bearer |
+| GET | /appointments/pet/{petId} | List appointments of a pet (paged) | Bearer |
+| GET | /appointments/status/{status} | List appointments by status, e.g. SCHEDULED (paged) | Bearer |
 | POST | /appointments | Create appointment with services (201) | Bearer |
 | PUT | /appointments/{id} | Update appointment | Bearer |
 | DELETE | /appointments/{id} | Delete appointment (204) | Bearer |
+
+### Pagination
+
+Every list endpoint returns a Spring `Page`: `content` holds the items and
+`totalElements`, `totalPages`, `number` and `size` describe the page.
+Use `?page=0&size=10&sort=name,asc` — `sort` accepts the JSON field names
+(`price`, `dateTime`, `status`, ...) and defaults to page 0, size 20.
+`GET /appointments/status/{status}` returns an empty page (200) for an
+unknown status; `GET /appointments/pet/{petId}` returns 404 for an
+unknown pet.
 
 ### Create appointment (master-detail, nested JSON)
 
@@ -171,3 +179,8 @@ Integration tests (H2 in-memory, `VeterinaryApiIntegrationTest`) cover:
   appointment.
 - Seeded demo data: the list endpoints return the demo owner `OWN-001`,
   veterinarian `VET-1001`, the 5 seeded services and the pet Firulais.
+- Pagination and filters: list endpoints return a `Page` (`content`,
+  `totalElements`, `totalPages`); `?page=1&size=2` and `?sort=price,desc`
+  work on the JSON field names; `/appointments/status/{status}` returns
+  only that status (empty page for an unknown status) and
+  `/appointments/pet/{petId}` is paged and still 404s for an unknown pet.

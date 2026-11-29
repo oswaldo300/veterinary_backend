@@ -1,13 +1,14 @@
 package com.tecnm.veterinary.domain.repository;
 
 import com.tecnm.veterinary.domain.Owner;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
-import java.util.List;
 import java.util.Optional;
 
 public interface OwnerRepository {
 
-    List<Owner> getAll();
+    Page<Owner> getAll(Pageable pageable);
 
     Optional<Owner> getOwner(String ownerId);
 

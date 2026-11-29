@@ -3,10 +3,11 @@ package com.tecnm.veterinary.domain.service;
 import com.tecnm.veterinary.domain.Pet;
 import com.tecnm.veterinary.domain.repository.PetRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -16,8 +17,8 @@ public class PetService {
     private PetRepository petRepository;
 
     @Transactional(readOnly = true)
-    public List<Pet> getAll() {
-        return petRepository.getAll();
+    public Page<Pet> getAll(Pageable pageable) {
+        return petRepository.getAll(pageable);
     }
 
     @Transactional(readOnly = true)

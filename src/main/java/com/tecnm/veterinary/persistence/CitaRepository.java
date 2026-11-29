@@ -14,14 +14,27 @@ import com.tecnm.veterinary.persistence.entity.Veterinario;
 import com.tecnm.veterinary.persistence.mapper.AppointmentMapper;
 import com.tecnm.veterinary.web.exception.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Repository
 public class CitaRepository implements AppointmentRepository {
+
+    // Domain (JSON) sort names -> JPA entity field names.
+    private static final Map<String, String> SORT = Map.of(
+            "id", "idCita",
+            "petId", "mascota.idMascota",
+            "veterinarianId", "veterinario.idVeterinario",
+            "dateTime", "fechaHora",
+            "reason", "motivo",
+            "status", "estado",
+            "total", "total");
 
     @Autowired
     private CitaCrudRepository citaCrudRepository;
@@ -39,8 +52,8 @@ public class CitaRepository implements AppointmentRepository {
     private AppointmentMapper mapper;
 
     @Override
-    public List<Appointment> getAll() {
-        return mapper.toAppointments((List<Cita>) citaCrudRepository.findAll());
+    public Page<Appointment> getAll(Pageable pageable) {
+        return citaCrudRepository.findAll(PageableTranslator.translate(pageable, SORT)).map(mapper::toAppointment);
     }
 
     @Override
@@ -49,8 +62,13 @@ public class CitaRepository implements AppointmentRepository {
     }
 
     @Override
-    public List<Appointment> getByPet(Long petId) {
-        return mapper.toAppointments(citaCrudRepository.findByMascotaIdMascota(petId));
+    public Page<Appointment> getByPet(Long petId, Pageable pageable) {
+        return citaCrudRepository.findByMascotaIdMascota(petId, PageableTranslator.translate(pageable, SORT)).map(mapper::toAppointment);
+    }
+
+    @Override
+    public Page<Appointment> getByStatus(String status, Pageable pageable) {
+        return citaCrudRepository.findByEstado(status, PageableTranslator.translate(pageable, SORT)).map(mapper::toAppointment);
     }
 
     @Override
