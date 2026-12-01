@@ -1,95 +1,100 @@
-# Veterinary Backend — Veterinaria: Gestión de Mascotas y Citas médicas
+# Veterinary Backend — Pet and Medical Appointment Management
 
-REST API segura y documentada con Spring Boot 4.1.1 + Java 25.
-Evaluación 3 (60 puntos) — Desarrollo Back-end.
+A secure, documented REST API for veterinary management (pets and medical
+appointments), built with Spring Boot.
 
-## Stack
+## Overview
+
+The API manages owners, pets, veterinarians, services and appointments.
+
+- **Owners, pets, veterinarians and services** are catalog resources with
+  full CRUD (create, read, update, delete).
+- **Appointments are master-detail**: one appointment groups one or more
+  services. Prices are always taken from the service catalog and the
+  `total` is computed server-side; the client never sends totals.
+- **Security**: JWT authentication (HS256, 24 h) with BCrypt password
+  hashing and stateless sessions.
+- **Documentation**: OpenAPI/Swagger UI with a security scheme, operation
+  summaries and documented responses for every endpoint.
+
+## Tech stack
 
 - Spring Boot 4.1.1, Java 25, Gradle
 - Spring Web MVC, Spring Data JPA, Spring Security, Bean Validation
-- JWT (jjwt 0.12.6, HS256, 24 h) + BCrypt
+- JWT (jjwt 0.12.6, HS256) + BCrypt
 - MapStruct 1.6.3
 - springdoc-openapi 3.2.0 (Swagger UI)
-- PostgreSQL (producción / desarrollo), H2 (tests y pruebas locales)
+- PostgreSQL (development/production), H2 (tests)
 
-## Setup
+## Getting started
+
+Requirements: Java 25 and PostgreSQL.
 
 ```bash
 # 1. Create the database (PostgreSQL)
 CREATE DATABASE veterinary;
 
-# 2. Copy the config template and fill in YOUR OWN values
+# 2. Copy the config template and fill in your own values
 cp src/main/resources/application.properties.example src/main/resources/application.properties
 
 # 3. Set the required environment variables (no defaults on purpose)
 export DB_URL=jdbc:postgresql://localhost:5432/veterinary
 export DB_USERNAME=postgres
-export DB_PASSWORD=tu_contrasena
-export JWT_SECRET=tu_clave_secreta_de_al_menos_64_caracteres
+export DB_PASSWORD=your_password
+export JWT_SECRET=your_secret_of_at_least_64_characters
 
 # 4. Run
 ./gradlew bootRun
 ```
 
+Swagger UI: http://localhost:8080/swagger-ui.html
+
 > `application.properties` is gitignored and must never be committed.
 > It holds real credentials. Only `application.properties.example` lives in
 > the repository.
 
-Swagger UI: http://localhost:8080/swagger-ui.html
+On first run, Hibernate creates the tables (`ddl-auto=update`) and the
+application seeds demo data: one owner, one veterinarian, five services
+and one pet.
 
-## Defense checklist — Dec 1 (live demo)
+### Demo data (seeded on first run)
 
-Run this exact sequence on the defense machine before presenting:
+| Resource | Identifier |
+|----------|------------|
+| Owner | `OWN-001` — Carlos Mendoza |
+| Veterinarian | `VET-1001` — Ana García |
+| Pet | Firulais (Labrador, 3 years, 22.5 kg) |
+| Services | Consulta general 350, Vacunación 450, Desparasitación 250, Análisis de laboratorio 800, Cirugía menor 2500 |
 
-1. Clone the repository (branch `main`):
-   ```bash
-   git clone https://github.com/oswaldo300/veterinary_backend.git
-   cd veterinary_backend
-   ```
-2. Create the database (PostgreSQL):
-   ```sql
-   CREATE DATABASE veterinary;
-   ```
-3. Set the environment variables (no defaults on purpose):
-   ```bash
-   export DB_URL=jdbc:postgresql://localhost:5432/veterinary
-   export DB_USERNAME=postgres
-   export DB_PASSWORD=tu_contrasena
-   export JWT_SECRET=tu_clave_secreta_de_al_menos_64_caracteres
-   ```
-4. Run the API:
-   ```bash
-   ./gradlew bootRun
-   ```
-5. Open Swagger UI: http://localhost:8080/swagger-ui.html
-6. Log in (`POST /auth/login`) with the demo owner:
-   ```json
-   {"clientId": "OWN-001", "password": "Vet1234!"}
-   ```
-7. Click **Authorize**, paste **only the token** (no `Bearer ` prefix),
-   click Authorize.
-8. Run a live CRUD + appointment flow in Swagger UI:
-   - `GET /pets` (seeded pet Firulais is listed).
-   - `POST /pets` to create a pet, `PUT /pets/{id}` to update it.
-   - `POST /appointments` with nested services (see the example below) —
-     the response shows the server-computed `total` and the `details`.
-   - `PUT /appointments/{id}` to change the `status` to `COMPLETED`.
-   - `DELETE /appointments/{id}` (204) — its details are deleted with it.
-9. Show the error contract: `GET /pets` without a token returns 401,
-   `GET /pets/999999` returns 404, deleting a service used in an
-   appointment returns 409 (never 500).
+Demo login: `{"clientId": "OWN-001", "password": "Vet1234!"}`
 
-## Verify flow (login -> Authorize -> consume)
+## Authentication
 
-1. `POST /auth/login` with
-   ```json
-   {"clientId": "OWN-001", "password": "Vet1234!"}
-   ```
-   (demo owner seeded automatically on first run).
-2. Copy the `token` from the response.
-3. In Swagger UI, click **Authorize**, paste **only the token**
-   (no `Bearer ` prefix — Swagger adds it), click Authorize.
-4. Call any protected endpoint, e.g. `GET /pets`.
+`POST /auth/login` with a `clientId` and `password` returns a JWT
+(`token`, `type: Bearer`, `clientId`). The token is valid for 24 hours
+and must be sent in the `Authorization: Bearer <token>` header on every
+protected endpoint. In Swagger UI, click **Authorize** and paste only the
+token (Swagger adds the `Bearer ` prefix).
+
+The API implements authentication only; no role-based access control is
+defined, so requests without a valid token are rejected with `401`.
+
+## Project structure
+
+```
+src/main/java/com/tecnm/veterinary/
+├── config/            # DataSeeder (demo data on first run)
+├── domain/
+│   ├── dto/           # Data transfer objects
+│   └── service/       # Business rules (appointment creation, totals)
+├── persistence/
+│   ├── entity/        # JPA entities (6 tables)
+│   └── repository/    # Spring Data repositories
+└── web/
+    ├── controller/    # REST endpoints (one controller per resource)
+    ├── dto/           # Request/response models
+    └── security/      # SecurityConfig, JwtFilter, JwtUtil
+```
 
 ## API endpoints
 
@@ -137,7 +142,9 @@ unknown pet.
 ### Create appointment (master-detail, nested JSON)
 
 `POST /appointments` — `unitPrice` and `subtotal` are computed server-side
-from the service price; the client never sends totals.
+from the service price; the client never sends totals. The appointment and
+its details are persisted in a single transaction (`@Transactional` with
+`CascadeType.ALL`): if any service is missing, nothing is saved.
 
 ```json
 {
@@ -152,13 +159,27 @@ from the service price; the client never sends totals.
 }
 ```
 
+## Error handling
+
+| Status | Meaning |
+|--------|---------|
+| 400 | Validation error or malformed JSON |
+| 401 | Missing, invalid or expired token |
+| 404 | Resource not found (owner, pet, veterinarian, service, appointment) |
+| 409 | Conflict — the record is referenced by other data (foreign key) |
+| 500 | Unexpected server error |
+
+Deleting an owner with pets, a pet with appointments, a veterinarian with
+appointments, or a service used in an appointment returns `409`, never
+`500`: the database protects referential integrity.
+
 ## Tests
 
 ```bash
 ./gradlew test
 ```
 
-Integration tests (H2 in-memory, `VeterinaryApiIntegrationTest`) cover:
+28 integration tests (H2 in-memory, `VeterinaryApiIntegrationTest`) cover:
 
 - Login OK / wrong credentials 401 / unknown owner 401; the owner response
   never leaks the password hash.
@@ -184,3 +205,8 @@ Integration tests (H2 in-memory, `VeterinaryApiIntegrationTest`) cover:
   work on the JSON field names; `/appointments/status/{status}` returns
   only that status (empty page for an unknown status) and
   `/appointments/pet/{petId}` is paged and still 404s for an unknown pet.
+
+## Author
+
+Oswaldo Carrillo Moreno — Ingeniería en Sistemas, Instituto Tecnológico
+de Mérida. Academic project, Desarrollo Back-end.
